@@ -1563,7 +1563,7 @@ function kpi(F){const V=F.reduce((a,l)=>a+l.nilai,0),R=F.reduce((a,l)=>a+l.ren,0
  const C=(t,v,s,x='')=>`<div class="card" ${x}><p class="text-xs font-semibold text-slate-500">${t}</p><p class="text-xl lg:text-2xl font-bold num mt-1">${v}</p><p class="text-xs text-slate-500 num mt-1">${s}</p></div>`;
  $('kpi').innerHTML=C('Total Nilai Kontrak',mil(V),rp(V)+' · '+F.length+' titik','style="border-top:4px solid #0F172A"')
  +C((P1?'Rencana periode ':'Rencana Komulatif ')+HARI(),pc(pr(R,V)),rp(R),'style="border-top:4px solid #64748B"')
- +C((P1?'Realisasi periode ':'Realisasi Komulatif ')+HARI(),pc(pr(X,V)),rp(X)+(CUTD?' · data terakhir '+fd(CUTD)+' 2026':''),'style="border-top:4px solid #10B981"')
+ +C((P1?'Realisasi periode ':'Realisasi Komulatif ')+HARI(),pc(pr(X,V)),rp(X)+(lastD()?' · data terakhir '+fd(lastD())+' 2026':''),'style="border-top:4px solid #10B981"')
  +`<div class="card" style="border-top:4px solid ${c}"><p class="text-xs font-semibold text-slate-500">Deviasi Progres</p><p class="text-xl lg:text-2xl font-bold num mt-1" style="color:${c}">${sg(d)}</p><p class="text-xs mt-1 font-semibold" style="color:${c}">${lab(d)} · ${rp(X-R)}</p></div>`
  +C('Sisa Nilai Pekerjaan',mil(V-X),pc(pr(V-X,V))+' dari nilai kontrak · '+rp(V-X),'style="border-top:4px solid #F59E0B"')}
 
@@ -1578,13 +1578,16 @@ const CUT={id:'cut',afterDatasetsDraw(cx){const sc=cx.scales.x,S=SER;if(!sc||!S.
  if(GM!=='bulan')S.forEach((w,i)=>{const d=dd(w.a);if(!d)return;const pv=i?dd(S[i-1].a):null;
   if(!pv||pv.getMonth()!==d.getMonth())vline(cx,sc.getPixelForValue(i)-(sc.width/S.length/2),'#94A3B8',BLN[d.getMonth()],[4,4])});
 }};
-function series(){
- if(GM==='hari'&&DAY.length)return DAY.map(d=>({...d,w:fd(d.a)}));
+// progres dari Form Input (it.rd) dalam % kontrak per tanggal, ikut dihitung di grafik
+function RDX(){const m={};if(!ALL)return m;L.forEach(l=>l.items.forEach(it=>{if(it.rd)for(const d in it.rd)m[d]=(m[d]||0)+it.rd[d]/ALL*100}));return m}
+function lastD(){let c=CUTD||'';const m=RDX();for(const d in m)if(m[d]&&d>c)c=d;return c}
+function series(){const X=RDX(),DY=DAY.map(d=>({...d,ri:d.ri+(X[d.a]||0)}));
+ if(GM==='hari'&&DAY.length)return DY.map(d=>({...d,w:fd(d.a)}));
  if(GM==='bulan'){const M=BLN.map((n,i)=>({w:n,a:'2026-'+String(i+1).padStart(2,'0')+'-01',b:'',ra:0,ri:0}));
-  const src=DAY.length?DAY:WEEK;src.forEach(x=>{const d=dd(x.a);if(d)
+  const src=DAY.length?DY:WEEK;src.forEach(x=>{const d=dd(x.a);if(d)
    {M[d.getMonth()].ra+=x.ra;M[d.getMonth()].ri+=x.ri}});
   M.forEach((m,i)=>{const e=new Date(2026,i+1,0);m.b='2026-'+String(i+1).padStart(2,'0')+'-'+e.getDate()});return M}
- return WEEK}
+ return WEEK.map((w,i)=>{let add=0;const a=w.a,b=w.b||'2026-12-31';for(const d in X)if((i===0?d>=a:d>a)&&d<=b)add+=X[d];return add?{...w,ri:w.ri+add}:w})}
 function cS(){const S=SER=series();let a=0,b=0;const last=S.reduce((x,w,i)=>w.ri!==0?i:x,-1);
  const A=S.map(w=>a+=w.ra),B=S.map((w,i)=>i<=last?(b+=w.ri):null),U={hari:'Harian',minggu:'Mingguan',bulan:'Bulanan'}[GM];
  mk('c1',{plugins:[CUT],data:{labels:S.map(w=>w.w),datasets:[
